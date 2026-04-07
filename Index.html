@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desafío Navideño Pro 🎄</title>
+    <style>
+        :root { --rojo: #c41e3a; --verde: #2e7d32; --oro: #ffd700; }
+        body { background: #1a2a6c; background: linear-gradient(to bottom, #b21f1f, #1a2a6c); font-family: 'Arial', sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; color: #333; overflow: hidden; }
+        #game-container { background: white; border: 5px solid var(--oro); border-radius: 20px; padding: 25px; text-align: center; box-shadow: 0 0 50px rgba(0,0,0,0.5); width: 350px; position: relative; z-index: 10; }
+        .hidden { display: none; }
+        h1 { color: var(--rojo); margin: 0 0 10px; text-shadow: 1px 1px 2px #ccc; }
+        .stats { display: flex; justify-content: space-between; margin-bottom: 15px; font-weight: bold; font-size: 0.9rem; }
+        #timer-bar { width: 100%; height: 10px; background: #eee; border-radius: 5px; margin-bottom: 15px; overflow: hidden; }
+        #progress { width: 100%; height: 100%; background: var(--verde); transition: width 0.1s linear; }
+        #problem { font-size: 2.5rem; font-weight: bold; margin-bottom: 20px; padding: 10px; background: #f8f8f8; border-radius: 10px; }
+        input { width: 80px; font-size: 1.5rem; padding: 5px; text-align: center; border: 2px solid #ddd; border-radius: 5px; margin-bottom: 10px; }
+        .btn { cursor: pointer; padding: 10px 20px; border: none; border-radius: 5px; font-weight: bold; transition: 0.2s; margin: 5px; }
+        .btn-start { background: var(--verde); color: white; width: 100%; font-size: 1.1rem; }
+        .btn-diff { background: #eee; color: #333; flex: 1; }
+        .active { background: var(--rojo) !important; color: white; }
+        .snow { position: absolute; top: -10px; color: white; z-index: 1; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="menu">
+        <h1>🎄 Navidad Mix</h1>
+        <p>Elige dificultad:</p>
+        <div style="display:flex; gap:5px; margin-bottom:15px;">
+            <button class="btn btn-diff active" onclick="setDiff('facil', this)">Fácil</button>
+            <button class="btn btn-diff" onclick="setDiff('medio', this)">Medio</button>
+            <button class="btn btn-diff" onclick="setDiff('dificil', this)">Difícil</button>
+        </div>
+        <button class="btn btn-start" onclick="startGame()">¡Empezar Juego! 🎁</button>
+    </div>
+
+    <div id="game" class="hidden">
+        <div class="stats">
+            <span>Puntos: <span id="score">0</span></span>
+            <span>Nivel: <span id="level-display">Fácil</span></span>
+        </div>
+        <div id="timer-bar"><div id="progress"></div></div>
+        <div id="problem">? + ?</div>
+        <input type="number" id="answer" placeholder="?">
+        <div id="msg" style="height: 20px; font-size: 0.8rem; margin-bottom: 10px;"></div>
+        <button class="btn btn-start" onclick="check()">Responder</button>
+    </div>
+
+    <div id="game-over" class="hidden">
+        <h2>🎅 ¡Tiempo agotado!</h2>
+        <p>Lograste entregar <strong id="final-score">0</strong> regalos.</p>
+        <button class="btn btn-start" onclick="location.reload()">Reintentar 🔄</button>
+    </div>
+</div>
+
+<script>
+    let score = 0;
+    let difficulty = 'facil';
+    let timeLeft;
+    let timerInterval;
+    let maxTime = 10;
+    let ans;
+
+    const diffSettings = {
+        facil: { time: 12, range: 10, ops: ['+'] },
+        medio: { time: 8, range: 30, ops: ['+', '-'] },
+        dificil: { time: 5, range: 12, ops: ['+', '-', '*'] }
+    };
+
+    function setDiff(d, btn) {
+        difficulty = d;
+        document.querySelectorAll('.btn-diff').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function startGame() {
+        document.getElementById('menu').classList.add('hidden');
+        document.getElementById('game').classList.remove('hidden');
+        document.getElementById('level-display').innerText = difficulty.toUpperCase();
+        score = 0;
+        nextQuestion();
+    }
+
+    function nextQuestion() {
+        const set = diffSettings[difficulty];
+        const op = set.ops[Math.floor(Math.random() * set.ops.length)];
+        let n1, n2;
+
+        if (op === '*') {
+            n1 = Math.floor(Math.random() * set.range) + 2;
+            n2 = Math.floor(Math.random() * 10) + 1;
+            ans = n1 * n2;
+        } else {
+            n1 = Math.floor(Math.random() * set.range) + 5;
+            n2 = Math.floor(Math.random() * set.range) + 1;
+            if (op === '-' && n1 < n2) [n1, n2] = [n2, n1];
+            ans = (op === '+') ? n1 + n2 : n1 - n2;
+        }
+
+        document.getElementById('problem').innerText = `${n1} ${op === '*' ? '×' : op} ${n2}`;
+        document.getElementById('answer').value = '';
+        document.getElementById('answer').focus();
+        
+        resetTimer(set.time);
+    }
+
+    function resetTimer(seconds) {
+        clearInterval(timerInterval);
+        timeLeft = seconds;
+        maxTime = seconds;
+        updateBar();
+        timerInterval = setInterval(() => {
+            timeLeft -= 0.1;
+            updateBar();
+            if (timeLeft <= 0) gameOver();
+        }, 100);
+    }
+
+    function updateBar() {
+        const percent = (timeLeft / maxTime) * 100;
+        const bar = document.getElementById('progress');
+        bar.style.width = percent + "%";
+        bar.style.backgroundColor = percent < 30 ? "#c41e3a" : "#2e7d32";
+    }
+
+    function check() {
+        const userAns = parseInt(document.getElementById('answer').value);
+        if (userAns === ans) {
+            score++;
+            document.getElementById('score').innerText = score;
+            document.getElementById('msg').innerText = "¡Bien hecho! ✨";
+            nextQuestion();
+        } else {
+            document.getElementById('msg').innerText = "¡Error! Intenta rápido ❌";
+        }
+    }
+
+    function gameOver() {
+        clearInterval(timerInterval);
+        document.getElementById('game').classList.add('hidden');
+        document.getElementById('game-over').classList.remove('hidden');
+        document.getElementById('final-score').innerText = score;
+    }
+
+    document.getElementById('answer').addEventListener('keyup', (e) => { if(e.key === 'Enter') check(); });
+
+    // Nieve
+    setInterval(() => {
+        const snow = document.createElement('div');
+        snow.innerHTML = '❄';
+        snow.className = 'snow';
+        snow.style.left = Math.random() * 100 + 'vw';
+        snow.style.fontSize = Math.random() * 15 + 10 + 'px';
+        document.body.appendChild(snow);
+        snow.animate([{ top: '-10px' }, { top: '100vh' }], { duration: Math.random() * 3000 + 2000 });
+        setTimeout(() => snow.remove(), 5000);
+    }, 200);
+</script>
+</body>
+</html>
